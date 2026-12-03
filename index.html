@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Prisma AI Studio</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-color: var(--tg-theme-bg-color, #0f1117);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #181b24);
+      --text-color: var(--tg-theme-text-color, #f3f4f6);
+      --hint-color: var(--tg-theme-hint-color, #9ca3af);
+      --accent: #8b5cf6;
+    }
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+    }
+    .prism-gradient {
+      background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+    }
+    .glass-card {
+      background-color: var(--secondary-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    /* Скрываем скроллбар для чистоты */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.4); border-radius: 4px; }
+  </style>
+</head>
+<body class="flex flex-col h-screen max-w-md mx-auto overflow-hidden">
+
+  <!-- ШАПКА PRISMA -->
+  <header class="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl prism-gradient flex items-center justify-center shadow-lg shadow-purple-500/20">
+        <!-- Иконка призмы -->
+        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="12 3 22 20 2 20" />
+          <line x1="12" y1="3" x2="12" y2="20" stroke-opacity="0.5" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-bold text-base leading-tight tracking-wide">PRISMA <span class="text-xs font-normal text-purple-400">AI</span></h1>
+        <p id="user-greeting" class="text-[11px] opacity-60">Готова к работе</p>
+      </div>
+    </div>
+
+    <!-- Переключатель вкладок -->
+    <div class="flex p-1 rounded-xl glass-card text-xs font-medium">
+      <button id="tab-chat" onclick="switchTab('chat')" class="px-3 py-1.5 rounded-lg prism-gradient text-white transition">Чат</button>
+      <button id="tab-img" onclick="switchTab('img')" class="px-3 py-1.5 rounded-lg opacity-70 hover:opacity-100 transition">Студия</button>
+    </div>
+  </header>
+
+  <!-- ВКЛАДКА 1: ЧАТ С ИИ -->
+  <main id="view-chat" class="flex-1 flex flex-col overflow-hidden">
+    <!-- Выбор режима -->
+    <div class="flex gap-2 px-4 py-2 overflow-x-auto shrink-0 border-b border-white/5">
+      <button onclick="setMode('general', this)" class="mode-btn px-3 py-1 rounded-full text-xs font-medium bg-purple-600/30 border border-purple-500/50 text-purple-200 whitespace-nowrap">✨ Универсальный</button>
+      <button onclick="setMode('coder', this)" class="mode-btn px-3 py-1 rounded-full text-xs font-medium glass-card opacity-70 whitespace-nowrap">💻 Код и логика</button>
+      <button onclick="setMode('creative', this)" class="mode-btn px-3 py-1 rounded-full text-xs font-medium glass-card opacity-70 whitespace-nowrap">🎭 Креатив</button>
+    </div>
+
+    <!-- Лента сообщений -->
+    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm">
+      <div class="glass-card p-3.5 rounded-2xl rounded-tl-sm max-w-[88%] leading-relaxed">
+        Привет! Я <b>Prisma</b>. Спрашивай что угодно — я проверю факты, помогу с кодом или разберу сложную тему.
+      </div>
+    </div>
+
+    <!-- Поле ввода -->
+    <div class="p-3 border-t border-white/10 shrink-0">
+      <form onsubmit="sendChat(event)" class="flex gap-2">
+        <input id="chat-input" type="text" placeholder="Задай вопрос Prisma..." autocomplete="off"
+          class="flex-1 glass-card rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-purple-500 transition" />
+        <button type="submit" id="chat-send-btn" class="prism-gradient px-4 rounded-xl font-medium text-white text-sm active:scale-95 transition">
+          ➤
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- ВКЛАДКА 2: СТУДИЯ КАРТИНОК -->
+  <main id="view-img" class="hidden flex-1 flex-col overflow-y-auto p-4 space-y-4">
+    <div class="space-y-2">
+      <label class="text-xs font-medium opacity-75">Опиши изображение (можно на русском или английском):</label>
+      <textarea id="img-prompt" rows="3" placeholder="Например: кристальная призма в космосе, преломляющая неоновый свет, 8k, киберпанк..."
+        class="w-full glass-card rounded-xl p-3 text-sm focus:outline-none focus:border-purple-500 resize-none"></textarea>
+    </div>
+
+    <!-- Выбор формата -->
+    <div class="grid grid-cols-3 gap-2 text-xs">
+      <button type="button" onclick="setSize('1024x1024', this)" class="size-btn py-2 rounded-xl bg-purple-600/30 border border-purple-500/50 font-medium">1:1 Квадрат</button>
+      <button type="button" onclick="setSize('1792x1024', this)" class="size-btn py-2 rounded-xl glass-card opacity-70">16:9 Широкий</button>
+      <button type="button" onclick="setSize('1024x1792', this)" class="size-btn py-2 rounded-xl glass-card opacity-70">9:16 Сторис</button>
+    </div>
+
+    <button onclick="generateImage()" id="img-gen-btn" class="w-full py-3 rounded-xl prism-gradient font-semibold text-white text-sm shadow-lg shadow-purple-500/25 active:scale-98 transition">
+      ✨ Сгенерировать изображение
+    </button>
+
+    <!-- Результат генерации -->
+    <div id="img-result-box" class="hidden space-y-2 pt-2">
+      <div class="glass-card rounded-2xl overflow-hidden p-1.5">
+        <img id="generated-img" src="" alt="Результат Prisma" class="w-full rounded-xl object-cover" />
+      </div>
+      <a id="download-link" href="" target="_blank" class="block text-center py-2.5 rounded-xl glass-card text-xs font-medium text-purple-300 hover:bg-white/5">
+        Открыть в полном размере / Сохранить
+      </a>
+    </div>
+  </main>
+
+  <script>
+    // Укажи здесь адрес твоего запущенного FastAPI-сервера (например, https://prisma-api.amvera.io)
+    const API_BASE_URL = window.location.origin; 
+
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      const user = tg.initDataUnsafe?.user;
+      if (user?.first_name) {
+        document.getElementById("user-greeting").textContent = `Привет, ${user.first_name}`;
+      }
+    }
+
+    let currentMode = "general";
+    let currentSize = "1024x1024";
+
+    function switchTab(tab) {
+      const isChat = tab === "chat";
+      document.getElementById("view-chat").classList.toggle("hidden", !isChat);
+      document.getElementById("view-chat").classList.toggle("flex", isChat);
+      document.getElementById("view-img").classList.toggle("hidden", isChat);
+      document.getElementById("view-img").classList.toggle("flex", !isChat);
+
+      document.getElementById("tab-chat").className = isChat
+        ? "px-3 py-1.5 rounded-lg prism-gradient text-white transition"
+        : "px-3 py-1.5 rounded-lg opacity-70 hover:opacity-100 transition";
+      document.getElementById("tab-img").className = !isChat
+        ? "px-3 py-1.5 rounded-lg prism-gradient text-white transition"
+        : "px-3 py-1.5 rounded-lg opacity-70 hover:opacity-100 transition";
+    }
+
+    function setMode(mode, btn) {
+      currentMode = mode;
+      document.querySelectorAll(".mode-btn").forEach(b => {
+        b.className = "mode-btn px-3 py-1 rounded-full text-xs font-medium glass-card opacity-70 whitespace-nowrap";
+      });
+      btn.className = "mode-btn px-3 py-1 rounded-full text-xs font-medium bg-purple-600/30 border border-purple-500/50 text-purple-200 whitespace-nowrap";
+    }
+
+    function setSize(size, btn) {
+      currentSize = size;
+      document.querySelectorAll(".size-btn").forEach(b => {
+        b.className = "size-btn py-2 rounded-xl glass-card opacity-70";
+      });
+      btn.className = "size-btn py-2 rounded-xl bg-purple-600/30 border border-purple-500/50 font-medium";
+    }
+
+    function appendMessage(text, isUser) {
+      const box = document.getElementById("chat-messages");
+      const div = document.createElement("div");
+      div.className = isUser
+        ? "prism-gradient text-white p-3.5 rounded-2xl rounded-tr-sm max-w-[85%] ml-auto leading-relaxed whitespace-pre-wrap"
+        : "glass-card p-3.5 rounded-2xl rounded-tl-sm max-w-[88%] leading-relaxed whitespace-pre-wrap";
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    async function sendChat(e) {
+      e.preventDefault();
+      const input = document.getElementById("chat-input");
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      input.value = "";
+      appendMessage(prompt, true);
+      const loadingMsg = appendMessage("⏳ Prisma думает...", false);
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/chat`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Telegram-Init-Data": tg?.initData || ""
+          },
+          body: JSON.stringify({ prompt, mode: currentMode })
+        });
+        const data = await res.json();
+        loadingMsg.textContent = data.reply || "Не удалось получить ответ.";
+      } catch (err) {
+        loadingMsg.textContent = "Ошибка соединения с сервером Prisma.";
+      }
+    }
+
+    async function generateImage() {
+      const prompt = document.getElementById("img-prompt").value.trim();
+      if (!prompt) return;
+
+      const btn = document.getElementById("img-gen-btn");
+      btn.disabled = true;
+      btn.textContent = "🎨 Рисую... (около 10 сек)";
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/image`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Telegram-Init-Data": tg?.initData || ""
+          },
+          body: JSON.stringify({ prompt, size: currentSize })
+        });
+        const data = await res.json();
+        if (data.url) {
+          document.getElementById("generated-img").src = data.url;
+          document.getElementById("download-link").href = data.url;
+          document.getElementById("img-result-box").classList.remove("hidden");
+        }
+      } catch (err) {
+        alert("Ошибка при генерации изображения.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ Сгенерировать изображение";
+      }
+    }
+  </script>
+</body>
+</html>
